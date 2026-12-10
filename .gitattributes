@@ -1,0 +1,3 @@
+# Keep sample/example files byte-exact (CRLF, no final newline); tests compare them exactly.
+samples/*.txt -text
+examples/*.txt -text

@@ -1,0 +1,13 @@
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+*.tmp
+
+# Editor / tool folders
+.vscode/
+.github/modernize/
+
+# Corrected output files written by the tool (except the bundled example)
+*_aligned*.txt
+!examples/*_aligned.txt

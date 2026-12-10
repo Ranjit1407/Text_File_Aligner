@@ -1,0 +1,10 @@
+# The application itself uses only the Python 3.11+ standard library
+# (re, difflib, tkinter, codecs, dataclasses, argparse) and runs fully offline.
+
+# Optional: better encoding guesses for non-UTF-8 files (cp1251, Shift-JIS, ...).
+# Without it the app falls back to UTF-8 -> cp1252 -> latin-1, which still
+# round-trips the bytes exactly.
+charset-normalizer>=3.0
+
+# Tests
+pytest>=7.0

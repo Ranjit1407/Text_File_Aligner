@@ -1,0 +1,23 @@
+Test Case Id
+TC_ORD_003
+Order Processing Flow Name
+Order Cancellation
+Trigger Event Type
+EVT.104
+Channel
+Mobile
+Version
+2.1
+Test Data Required
+Description
+This test verifies that the Customer receives a rejection message (msg.409) when cancelling an order that has already shipped - ERR-S409.
+Prerequisite:
+Scenario
+Components Involved
+Step 1
+Execution Steps
+1. Customer opens the order history page in the mobile app. 2. Customer selects order ORD-2002 and requests cancellation. 3. Order service receives the request EVT.104 4. Order service checks the shipment status. 5. Shipment status is Shipped 6. Order service rejects the cancellation. 7. Notification service sends rejection msg.409 to the Customer. Customer receives the rejection message from the Notification service.
+Expected Results for Steps
+NA
+Expected Final Result
+1. Customer receives rejection message (msg.409) with code ERR-S409. 2. Order ORD-2002 remains unchanged.

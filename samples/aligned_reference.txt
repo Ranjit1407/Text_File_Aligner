@@ -1,0 +1,26 @@
+Test Case Id			:TC_ORD_005
+
+Order Processing Flow Name	:Order Cancellation
+
+Trigger Event Type		:EVT.104
+
+Channel				:Web
+
+Version				:2.1
+
+Description:
+This test verifies that the Customer receives a cancellation confirmation (msg.204) when an unpaid order is cancelled.
+
+Components Involved:
+Step 1
+Execution Steps:
+1. Customer opens the order history page. 
+2. Customer selects order ORD-1001 and requests cancellation. 
+3. Order service receives the request (EVT.104) 
+4. Order service checks the payment status. 
+5. Payment status is Unpaid. 
+6. Order service cancels the order and releases the stock. Inventory service confirms the release. 7. Notification service sends confirmation msg.204 to the Customer. 
+8. Customer receives the cancellation confirmation.
+
+Expected Final Result:
+Customer receives cancellation confirmation (msg.204) and order ORD-1001 is marked Cancelled.
