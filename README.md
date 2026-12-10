@@ -24,38 +24,13 @@ python -m txtalign learn reference.txt -o rules.json                 # save lear
 python -m txtalign correct new.txt --profile rules.json              # reuse them without the reference
 ```
 
-Try it on the bundled samples:
-
-```powershell
-python -m txtalign correct samples\misaligned_input.txt -r samples\aligned_reference.txt --report
-```
-
 The tool **never overwrites an input or the reference**. Output goes to `<name>_aligned.txt`. If that name is taken it uses `_aligned_2`, `_aligned_3`, and so on.
 
 ---
 
-## 2. The bundled samples
+## 2. Correction algorithm
 
-`samples/` holds a fictional pair of "order cancellation" test-case documents, `samples/misaligned_input.txt` (TC_ORD_003) and `samples/aligned_reference.txt` (TC_ORD_005). They have the same structure as real test-case files this tool was built for. The reference is a **different** test case, so a byte-for-byte match is impossible. The tool learns the *rules* from the reference and applies them to the other file.
-
-| Aspect | misaligned input | aligned reference (rule learned) |
-|---|---|---|
-| Header fields | label and value on separate lines | `Label<TABs>:Value`, with `:` at **column 32** (tab size 8). That is the first tab stop after the longest label (26 chars). No space after `:` |
-| Field spacing | no blank lines | exactly one blank line between fields |
-| Section headings | `Description`, `Components Involved`… (no colon) | `Title:` on its own line, content on the next line |
-| Blank line before heading | none | yes, except `Execution Steps:` (it follows `Step 1`) |
-| Numbered steps | `1. … 2. … 3. …` all on one line | one item per line |
-| `Step 1` | plain line | kept as a sub-heading, no colon |
-| Trailing spaces | none | several lines have stray trailing spaces. Treated as noise and removed |
-| Line endings | CRLF, no final newline | CRLF, kept |
-
-Run `python -m txtalign learn samples\aligned_reference.txt` to see the full learned profile.
-
----
-
-## 3. Correction algorithm
-
-The aim is not to hard-code these samples. Field names, headings and sub-headings are all *learned* (`txtalign/profile.py`). The engine (`txtalign/engine.py`) only knows generic shapes.
+Nothing is hard-coded for a particular document. Field names, headings and sub-headings are all *learned* (`txtalign/profile.py`). The engine (`txtalign/engine.py`) only knows generic shapes.
 
 1. **Learn** (`learn_profile`). In the reference, the tool:
    - Finds `label <pad> : value` lines and records the separator and the pad character (TAB or space).
@@ -69,8 +44,8 @@ The aim is not to hard-code these samples. Field names, headings and sub-heading
 4. **Body.** Each line is classified, in priority order:
    1. Key/value runs.
    2. Tables: whitespace tables (same cell count on 2+ space/TAB gaps) and pipe tables.
-   3. Headings: known, explicit `Title:`, or inferred (short title-like line, not a value such as `NA`, `2.1` or `msg.409`, and not a learned sub-heading).
-   4. Numbered lists. `1. a 2. b 3. c` is split by following the numbering *sequence*, so `EVT.104`, `2.1` and `ERR-S409` never trigger a split.
+   3. Headings: known, explicit `Title:`, or inferred (short title-like line, not a value such as `NA`, `1.0` or `v2.3`, and not a learned sub-heading).
+   4. Numbered lists. `1. a 2. b 3. c` is split by following the numbering *sequence*, so tokens like `file.txt`, `1.0` or `v2.3` never trigger a split.
    5. Text, with internal runs of spaces and tabs collapsed to one space.
 5. **Position.** Stand-alone lines that are roughly centred or right-aligned are snapped to exact positions. Remaining indentation is clustered into levels (3, 4 and 5 spaces count as the same level) and rewritten with the learned or detected unit. Tabs are expanded.
 6. **Render.** Each key/value group gets one separator column: the larger of the learned column and the first tab stop that clears its longest label. Table columns are padded to the widest cell plus the learned gap.
@@ -91,89 +66,14 @@ If validation fails, the GUI asks before saving. The CLI skips the file unless y
 
 ### Comparison engine (`txtalign/compare.py`, difflib)
 
-- **Structural similarity to the reference.** Each line is reduced to its shape (field / heading / item / text / blank), and `difflib.SequenceMatcher` compares the two sequences. For the bundled sample: **16% → 84%**. It can't reach 100% because the two test cases have different numbers of steps and fields.
-- **Separator columns.** The reference uses `[32]` and the corrected output uses `[32]`.
-- **Byte-identical lines.** Eight lines, including the header fields whose values are the same in both files, exactly match the reference.
+- **Structural similarity to the reference.** Each line is reduced to its shape (field / heading / item / text / blank), and `difflib.SequenceMatcher` compares the two sequences. It rarely reaches 100% when the reference is a different document, because the two files have different numbers of lines of each kind.
+- **Separator columns.** The columns used by the reference and by the corrected output are listed side by side.
+- **Byte-identical lines.** Lines that exactly match the reference are counted and shown.
 - **Unified diff** of original vs corrected, with `→` marking TABs and `·` marking spaces.
 
 ---
 
-## 4. Before and after (bundled sample)
-
-TABs are expanded to 8 columns here. Long lines are truncated with `...` for display only; the real output keeps every line in full.
-
-**Before: `samples/misaligned_input.txt`**
-```text
-Test Case Id
-TC_ORD_003
-Order Processing Flow Name
-Order Cancellation
-Trigger Event Type
-EVT.104
-Channel
-Mobile
-Version
-2.1
-Test Data Required
-Description
-This test verifies that the Customer receives a rejection message (msg.409) when cancelling an order that h...
-Prerequisite:
-Scenario
-Components Involved
-Step 1
-Execution Steps
-1. Customer opens the order history page in the mobile app. 2. Customer selects order ORD-2002 and requests...
-Expected Results for Steps
-NA
-Expected Final Result
-1. Customer receives rejection message (msg.409) with code ERR-S409. 2. Order ORD-2002 remains unchanged.
-```
-
-**After: `examples/misaligned_input_aligned.txt`**
-```text
-Test Case Id                    :TC_ORD_003
-
-Order Processing Flow Name      :Order Cancellation
-
-Trigger Event Type              :EVT.104
-
-Channel                         :Mobile
-
-Version                         :2.1
-
-Test Data Required              :
-
-Description:
-This test verifies that the Customer receives a rejection message (msg.409) when cancelling an order that h...
-
-Prerequisite:
-
-Scenario:
-
-Components Involved:
-Step 1
-Execution Steps:
-1. Customer opens the order history page in the mobile app.
-2. Customer selects order ORD-2002 and requests cancellation.
-3. Order service receives the request EVT.104
-4. Order service checks the shipment status.
-5. Shipment status is Shipped
-6. Order service rejects the cancellation.
-7. Notification service sends rejection msg.409 to the Customer. Customer receives the rejection message fr...
-
-Expected Results for Steps:
-NA
-
-Expected Final Result:
-1. Customer receives rejection message (msg.409) with code ERR-S409.
-2. Order ORD-2002 remains unchanged.
-```
-
-Report: 6 label/value pairs merged, 6 headings normalised, 2 inline lists split (7 + 2 items), 11 blank lines inserted. Validation passed: 144 words before and after, and 12 `:` separators added. The file stays UTF-8 with CRLF line endings and no final newline, as in the original.
-
----
-
-## 5. Desktop GUI
+## 3. Desktop GUI
 
 `python main.py` (Tkinter, part of standard Python on Windows).
 
@@ -192,7 +92,7 @@ Without a reference, the app warns you and uses generic rules only: spacing, tab
 
 ---
 
-## 6. Project structure
+## 4. Project structure
 
 ```
 main.py                  GUI / CLI launcher
@@ -207,28 +107,29 @@ txtalign/
   service.py             processing + reports, shared by the CLI and GUI
   cli.py, __main__.py    command line
   gui.py                 Tkinter desktop app
-tests/                   54 pytest tests (sample-file tests in test_samples.py)
+samples/                 small fictional input/reference pair used by the tests
+tests/                   54 pytest tests
 examples/                generated before/after output
 ```
 
-## 7. Tests
+## 5. Tests
 
 `python -m pytest` runs 54 tests, all passing.
 
-- **`test_samples.py`** (uses `samples/`):
-  - The profile learned from the reference (tab 8, column 32, labels, headings, `Step <n>`).
+- **`test_samples.py`** (uses the pair in `samples/`):
+  - The profile learned from the reference (tab size, separator column, labels, headings, sub-headings).
   - The misaligned sample → exact expected output, checked against a hand-written target.
   - Separator column equals the reference's. Shared lines are byte-identical to the reference.
   - Validation, the change report, and idempotence (correcting the output changes nothing).
   - The reference is already aligned: the only changes are its trailing spaces and its one line holding items 6 and 7.
   - Restore test: the reference is scrambled the same way the misaligned sample is broken, then corrected back to the reference.
   - Line endings and encoding are kept. The originals are never modified.
-- **`test_engine.py`**: the table example from the spec, pipe tables, inline key/values, word spacing and tabs, indentation levels, centred and right-aligned lines, list-splitting edge cases, times and URLs not treated as fields, and roughly 105k lines processed in about a second (115k lines of sample-style text with a learned profile take about 4 s).
+- **`test_engine.py`**: the table example from the spec, pipe tables, inline key/values, word spacing and tabs, indentation levels, centred and right-aligned lines, list-splitting edge cases, times and URLs not treated as fields, and roughly 105k lines processed in about a second.
 - **`test_io.py`**: UTF-8 with and without BOM, UTF-16 LE/BE and cp1252 round trips; overwrite protection; binary files rejected; mixed line endings.
 - **`test_folder.py`**: folder scanning (top level and recursive), skipping earlier output and the reference, mirrored sub-folders on CLI and GUI *Save All*, no overwrite of an existing `_aligned.txt`, one bad file not stopping a batch.
 - **`test_cli_gui.py`**: CLI end to end, batch mode, refusal to overwrite, and a GUI smoke test that drives the real window.
 
-## 8. Design notes and limits
+## 6. Design notes and limits
 
 - **pandas is not used.** Aligning a text table only needs the width of each cell. pandas would add about 30 MB of dependency and give nothing here. Everything else on the requested stack is used: `re`, `difflib`, Tkinter, string processing.
 - **Only `.txt` files.** No PDF, OCR or image processing.
